@@ -31,6 +31,7 @@
 #   w を Ollamaモデル群取得する                 … 入っているモデル(Ollamaモデル: 名前・digest・大きさ・族・パラメータ・量子化)のリスト
 #   w で 名前 を Ollamaモデル詳細取得する       … 能力(tools・thinking・vision など)と文脈の長さ(POST /api/show)
 #   文 を Ollamaパラメータ数にする              … 「7.6B」「494M」を 10 億を単位にした数(7.6・0.494)に
+#   w を Ollama読込モデル群取得する             … 今メモリに読み込んであるモデル(Ollama読込モデル: 名前・大きさ・VRAM・期限)のリスト(GET /api/ps)
 #   w を Ollama版取得する                       … Ollama の版(GET /api/version)
 #
 #   ウェブ検索(Ollama の web 検索 API。鍵が要ります):
@@ -68,6 +69,10 @@ Ollamaモデル とは 名前 と 識別 と 大きさ と 族 と パラメー�
 Ollamaモデル詳細 とは 能力群 と 文脈長 の 組
 
 Ollama検索結果 とは 題 と URL と 中身 の 組
+
+# 今メモリに読み込んであるモデル(/api/ps)。大きさ はメモリに載せた大きさ、VRAM はそのうち GPU に載せた大きさ(バイト)、
+# 期限 はメモリから下ろす時刻(RFC 3339 の文字列。なければ「」)
+Ollama読込モデル とは 名前 と 大きさ と VRAM と 期限 の 組
 
 # --- 窓口 ---
 
@@ -160,7 +165,9 @@ m を Ollama発言JSONにする とは （（「role」 と （m の 役 の JSO
 # 道具群・選択群・形式・考える は、あるときだけ付ける
 Ollama依頼 を 真偽 で Ollama要求本文にする は 文字列
 r を 流す で Ollama要求本文にする とは
-  （（「model」 と （r の モデル の JSON文字列） の JSON項目） と （「messages」 と （（r の 発言群 の それぞれ を Ollama発言JSONにする） の JSON配列） の JSON項目） と （「stream」 と （流す の JSON真偽） の JSON項目）） + 道具 + 選択 + 形 + 考 の JSON物 を JSON文字列にする
+  （（「model」 と 模 の JSON項目） と （「messages」 と 発群 の JSON項目） と （「stream」 と （流す の JSON真偽） の JSON項目）） + 道具 + 選択 + 形 + 考 の JSON物 を JSON文字列にする
+ただし 模 とは r の モデル の JSON文字列
+ただし 発群 とは （r の 発言群 の それぞれ を Ollama発言JSONにする） の JSON配列
 ただし 道具 とは もし r の 道具群 の 長さ = 0 ならば 空 そうでなければ （「tools」 と （r の 道具群 の JSON配列） の JSON項目） を 空 に 挿入する
 ただし 選択 とは もし r の 選択群 の 長さ = 0 ならば 空 そうでなければ （「options」 と （r の 選択群 の JSON物） の JSON項目） を 空 に 挿入する
 ただし 形 とは もし r の 形式 が JSON無 ならば 空 そうでなければ （「format」 と （r の 形式） の JSON項目） を 空 に 挿入する
@@ -188,9 +195,11 @@ j を 完了読取する とは 語数 は （j から 「eval_count」 を Olla
 
 # 流さない答え {"message":{…},"done":true,"eval_count":…}
 JSON を 答え読取する は Ollama答え
-j を 答え読取する とは 答発言 は 発言 で 語数 は （j から 「eval_count」 を Ollama数値取得する） で 秒 は （j から 「eval_duration」 を Ollama数値取得する） / 1000000000 で 送語数 は （j から 「prompt_eval_count」 を Ollama数値取得する） の Ollama答え
+j を 答え読取する とは 答発言 は 発言 で 語数 は （j から 「eval_count」 を Ollama数値取得する） で
+    秒 は （j から 「eval_duration」 を Ollama数値取得する） / 1000000000 で 送語数 は （j から 「prompt_eval_count」 を Ollama数値取得する） の Ollama答え
 ただし m とは j から 「message」 を JSON取得する
-ただし 発言 とは 役 は （m から 「role」 を Ollama文字値取得する） で 内容 は （m から 「content」 を Ollama文字値取得する） で 考え は （m から 「thinking」 を Ollama文字値取得する） で 道具呼出群 は （m から 「tool_calls」 を JSON取得して 要素群にする） で 道具名 は 「」 で 画像群 は 空 の Ollama発言
+ただし 発言 とは 役 は （m から 「role」 を Ollama文字値取得する） で 内容 は （m から 「content」 を Ollama文字値取得する） で
+    考え は （m から 「thinking」 を Ollama文字値取得する） で 道具呼出群 は （m から 「tool_calls」 を JSON取得して 要素群にする） で 道具名 は 「」 で 画像群 は 空 の Ollama発言
 
 # --- 送る ---
 
@@ -276,7 +285,8 @@ JSON を 名前取得する は 文字列
 m を 名前取得する とは m から 「name」 を Ollama文字値取得する
 
 JSON を モデル読取する は Ollamaモデル
-m を モデル読取する とは 名前 は （m から 「name」 を Ollama文字値取得する） で 識別 は （m から 「digest」 を Ollama文字値取得する） で 大きさ は （m から 「size」 を Ollama数値取得する） で 族 は （細 から 「family」 を Ollama文字値取得する） で パラメータ は （細 から 「parameter_size」 を Ollama文字値取得する） で 量子化 は （細 から 「quantization_level」 を Ollama文字値取得する） の Ollamaモデル
+m を モデル読取する とは 名前 は （m から 「name」 を Ollama文字値取得する） で 識別 は （m から 「digest」 を Ollama文字値取得する） で 大きさ は （m から 「size」 を Ollama数値取得する） で
+    族 は （細 から 「family」 を Ollama文字値取得する） で パラメータ は （細 から 「parameter_size」 を Ollama文字値取得する） で 量子化 は （細 から 「quantization_level」 を Ollama文字値取得する） の Ollamaモデル
 ただし 細 とは m から 「details」 を JSON取得する
 
 Ollama窓口 を 一覧取得する は （JSON の リスト と 文字列） の 成否 を 返す 入出力動作
@@ -305,7 +315,9 @@ Ollama窓口 で 文字列 を Ollamaモデル詳細取得する は （Ollama�
 w で 名前 を Ollamaモデル詳細取得する とは 入出力手順
   本文 とは （（「model」 と （名前 の JSON文字列） の JSON項目） を 空 に 挿入する） の JSON物 を JSON文字列にする
   j とは w で 「POST」 を 「/api/show」 へ 本文 から 応答JSON取得した 中身
-  （能力群 は （（j から 「capabilities」 を JSON取得して 要素群にする） の それぞれ を 文字値にする） で 文脈長 は （（j から 「model_info」 を JSON取得して 項目群にする） を 文脈長探索する） の Ollamaモデル詳細） の 成功 を 結果にする
+  能 とは （j から 「capabilities」 を JSON取得して 要素群にする） の それぞれ を 文字値にする
+  長 とは （j から 「model_info」 を JSON取得して 項目群にする） を 文脈長探索する
+  （能力群 は 能 で 文脈長 は 長 の Ollamaモデル詳細） の 成功 を 結果にする
 
 # 「7.6B」→ 7.6、「494M」→ 0.494、「1.2T」→ 1200、「8」→ 8。読めなければ 0
 文字列 を Ollamaパラメータ数にする は 数
@@ -329,6 +341,16 @@ s を 安全数値にする とは
 文字列 が 数字字である は 真偽
 c が 数字字である とは （c >= 「0」 かつ c <= 「9」） または c = 「.」
 
+JSON を 読込モデル読取する は Ollama読込モデル
+m を 読込モデル読取する とは 名前 は （m から 「name」 を Ollama文字値取得する） で 大きさ は （m から 「size」 を Ollama数値取得する） で
+    VRAM は （m から 「size_vram」 を Ollama数値取得する） で 期限 は （m から 「expires_at」 を Ollama文字値取得する） の Ollama読込モデル
+
+# モデルを読み込んでいる途中は、まだ一覧に入らない(読み込み終わってから入る)
+Ollama窓口 を Ollama読込モデル群取得する は （Ollama読込モデル の リスト と 文字列） の 成否 を 返す 入出力動作
+w を Ollama読込モデル群取得する とは 入出力手順
+  j とは w で 「GET」 を 「/api/ps」 へ 「」 から 応答JSON取得した 中身
+  （（j から 「models」 を JSON取得して 要素群にする） の それぞれ を 読込モデル読取する） の 成功 を 結果にする
+
 Ollama窓口 を Ollama版取得する は （文字列 と 文字列） の 成否 を 返す 入出力動作
 w を Ollama版取得する とは 入出力手順
   j とは w で 「GET」 を 「/api/version」 へ 「」 から 応答JSON取得した 中身
@@ -345,4 +367,7 @@ w に 問い を 件数 で Ollamaウェブ検索する とは 入出力手順
   j とは w で 「POST」 を 「/api/web_search」 へ 本文 から 応答JSON取得した 中身
   （（j から 「results」 を JSON取得して 要素群にする） の それぞれ を 検索結果読取する） の 成功 を 結果にする
 
-末尾斜線除去する と 文字値にする と 数値取出する と 真偽取出する と 要素群にする と 項目群にする と 解析値にする と 安全解析する と 文字JSONにする と 完了読取する と 答え読取する と 宛先にする と 鍵付加する と 要求作成する と 状態失敗文にする と 通信失敗文にする と 応答確認する と 本文取得する と 応答JSON取得する と 本文解析する と 解析失敗説明する と 行渡しする と 流し確認する と 名前取得する と モデル読取する と 一覧取得する と 文脈長探索する と 安全数値にする と 数字字である と 検索結果読取する は 非公開とする
+末尾斜線除去する と 文字値にする と 数値取出する と 真偽取出する と 要素群にする と 項目群にする と 解析値にする と 安全解析する と 文字JSONにする と 完了読取する と
+    答え読取する と 宛先にする と 鍵付加する と 要求作成する と 状態失敗文にする と 通信失敗文にする と 応答確認する と 本文取得する と 応答JSON取得する と 本文解析する と
+    解析失敗説明する と 行渡しする と 流し確認する と 名前取得する と モデル読取する と 一覧取得する と 文脈長探索する と 安全数値にする と 数字字である と 検索結果読取する と
+    読込モデル読取する は 非公開とする

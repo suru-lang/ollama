@@ -3,6 +3,7 @@
 # 答えるもの:
 #   GET  /api/version    … {"version":"0.0.0-偽"}
 #   GET  /api/tags       … モデル「偽」(7.6B・Q4_K_M)と「偽-考える」(494M)
+#   GET  /api/ps         … 読み込んであるのは「偽」だけ(大きさ 5000000000 のうち VRAM 4000000000)
 #   POST /api/show       … 「偽」は能力 completion・tools と文脈の長さ 8192、「古い」は capabilities なし、ほかは 404
 #   POST /api/chat       … 最後の発言に「おうむ返し: 」を付けて返す。モデルが「偽」「偽-考える」「途中誤り」でなければ 404。
 #                          流すときは1文字ずつ。「偽-考える」なら先に thinking を流す。「途中誤り」は1文字のあとに {"error":…} を流す。
@@ -41,7 +42,9 @@ v を 要素群にする とは 空
 文字列 を 未発見にする は HTTP内の応答
 名 を 未発見にする とは 404 で （「{"error":"model '」 + 名 + 「' not found"}」） を JSON状態応答する
 
-# --- /api/show・/api/web_search ---
+# --- /api/ps・/api/show・/api/web_search ---
+
+読込応答 とは 「{"models":[{"name":"偽","model":"偽","size":5000000000,"digest":"d1","expires_at":"2026-11-29T15:00:00Z","size_vram":4000000000}]}」
 
 文字列 を 詳細応答する は HTTP内の応答
 本文 を 詳細応答する とは
@@ -51,12 +54,15 @@ v を 要素群にする とは 空
 ただし 名 とは （（本文 を JSON解析する） を 解析値にする） から 「model」 を 文字値取得する
 
 数 を 文字列 で 結果項目にする は JSON
-i を 問 で 結果項目にする とは （（「title」 と （（問 + 「 の結果 」 + （i を 文字列化する）） の JSON文字列） の JSON項目） と （「url」 と （（「https://example.com/」 + （i を 文字列化する）） の JSON文字列） の JSON項目） と （「content」 と （「中身」 の JSON文字列） の JSON項目）） の JSON物
+i を 問 で 結果項目にする とは （（「title」 と （題 の JSON文字列） の JSON項目） と （「url」 と （先 の JSON文字列） の JSON項目） と （「content」 と （「中身」 の JSON文字列） の JSON項目）） の JSON物
+ただし 題 とは 問 + 「 の結果 」 + （i を 文字列化する）
+ただし 先 とは 「https://example.com/」 + （i を 文字列化する）
 
 HTTP内の要求 を 検索応答する は HTTP内の応答
 問い を 検索応答する とは
   もし （問い から 「authorization」 を HTTP内の見出し値にする） ≠ 「Bearer 試し鍵」 ならば 401 で 「{"error":"unauthorized"}」 を JSON状態応答する
-  そうでなければ （（「results」 と （（（1 から 件数 を 範囲にする） の それぞれ を 問 で 結果項目にする） の JSON配列） の JSON項目） を 空 に 挿入する） の JSON物 を JSON文字列にして JSON本文応答する
+  そうでなければ （（「results」 と （群 の JSON配列） の JSON項目） を 空 に 挿入する） の JSON物 を JSON文字列にして JSON本文応答する
+ただし 群 とは （1 から 件数 を 範囲にする） の それぞれ を 問 で 結果項目にする
 ただし j とは （問い の 本文 を JSON解析する） を 解析値にする
 ただし 問 とは j から 「query」 を 文字値取得する
 ただし 件数 とは （j から 「max_results」 を JSON取得する） を 件数値にする
@@ -135,6 +141,7 @@ HTTP内の要求 を 数 で 案内する は 数 の 動作
   もし 道 = 「/api/chat」 ならば 問い を 接続 で 会話応答する
   そうでなければ もし 道 = 「/api/version」 ならば （「{"version":"0.0.0-偽"}」 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/tags」 ならば （「{"models":[{"name":"偽","model":"偽","size":4700000000,"digest":"d1","details":{"family":"llama","parameter_size":"7.6B","quantization_level":"Q4_K_M"}},{"name":"偽-考える","size":400000000,"digest":"d2","details":{"family":"qwen3","parameter_size":"494M","quantization_level":"Q8_0"}}]}」 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
+  そうでなければ もし 道 = 「/api/ps」 ならば （読込応答 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/show」 ならば （問い の 本文 を 詳細応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/web_search」 ならば （問い を 検索応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ （404 で 「404 page not found」 を HTTP内の状態応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
