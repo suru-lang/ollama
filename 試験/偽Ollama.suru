@@ -10,6 +10,7 @@
 #                          道具(tools)が届いて、最後の発言が「道具」を含むなら、run を呼ぶ tool_calls を返す。
 #                          format が届いたら、答えを {"format":届いた format} にする。options が届いたら、答えの終わりに「 [options …]」を付ける。
 #                          done の行は eval_count 3・eval_duration 1.5 秒・prompt_eval_count は届いた発言の数
+#   POST /api/embed      … 「偽-埋め」なら、文ごとに [字数, 「猫」の数, 1] を返す。ほかのモデルは 400
 #   POST /api/web_search … Authorization が「Bearer 試し鍵」なら、問いを題に入れた件数ぶんの結果。違えば 401
 「標準」 を 読み込んで 使う
 「JSON」 を 読み込んで 使う
@@ -66,6 +67,26 @@ HTTP内の要求 を 検索応答する は HTTP内の応答
 ただし j とは （問い の 本文 を JSON解析する） を 解析値にする
 ただし 問 とは j から 「query」 を 文字値取得する
 ただし 件数 とは （j から 「max_results」 を JSON取得する） を 件数値にする
+
+文字列 を 埋め込み応答する は HTTP内の応答
+本文 を 埋め込み応答する とは
+  もし 名 ≠ 「偽-埋め」 ならば 400 で 「{"error":"\"」 + 名 + 「\" does not support embeddings"}」 を JSON状態応答する
+  そうでなければ （（「embeddings」 と （群 の JSON配列） の JSON項目） を 空 に 挿入する） の JSON物 を JSON文字列にして JSON本文応答する
+ただし j とは （本文 を JSON解析する） を 解析値にする
+ただし 名 とは j から 「model」 を 文字値取得する
+ただし 群 とは （（j から 「input」 を JSON取得する） を 入力群にする） の それぞれ を 偽ベクトルにする
+
+JSON を 入力群にする は 文字列 の リスト
+（xs という JSON配列） を 入力群にする とは xs の それぞれ を 入力文字にする
+v を 入力群にする とは 空
+
+JSON を 入力文字にする は 文字列
+（t という JSON文字列） を 入力文字にする とは t
+v を 入力文字にする とは 「」
+
+文字列 を 偽ベクトルにする は JSON
+s を 偽ベクトルにする とは （（s の 長さ の JSON数） と （猫数 の JSON数） と （1 の JSON数）） の JSON配列
+ただし 猫数 とは （（s を 文字分解する） から （c を 受け取って c = 「猫」 を 返すこと） で 選別する） の 長さ
 
 JSON を 件数値にする は 数
 （n という JSON数） を 件数値にする とは n
@@ -143,6 +164,7 @@ HTTP内の要求 を 数 で 案内する は 数 の 動作
   そうでなければ もし 道 = 「/api/tags」 ならば （「{"models":[{"name":"偽","model":"偽","size":4700000000,"digest":"d1","details":{"family":"llama","parameter_size":"7.6B","quantization_level":"Q4_K_M"}},{"name":"偽-考える","size":400000000,"digest":"d2","details":{"family":"qwen3","parameter_size":"494M","quantization_level":"Q8_0"}}]}」 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/ps」 ならば （読込応答 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/show」 ならば （問い の 本文 を 詳細応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
+  そうでなければ もし 道 = 「/api/embed」 ならば （問い の 本文 を 埋め込み応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/web_search」 ならば （問い を 検索応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ （404 で 「404 page not found」 を HTTP内の状態応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
 ただし 道 とは 問い の 道
