@@ -11,6 +11,7 @@
 #                          format が届いたら、答えを {"format":届いた format} にする。options が届いたら、答えの終わりに「 [options …]」を付ける。
 #                          done の行は eval_count 3・eval_duration 1.5 秒・prompt_eval_count は届いた発言の数
 #   POST /api/embed      … 「偽-埋め」なら、文ごとに [字数, 「猫」の数, 1] を返す。ほかのモデルは 400
+#   POST /api/pull       … 「偽-小」なら pulling manifest → 層を2回(100 のうち 40・100)→ success を流す。ほかは {"error":"pull model manifest: file does not exist"} の1行
 #   POST /api/web_search … Authorization が「Bearer 試し鍵」なら、問いを題に入れた件数ぶんの結果。違えば 401
 「標準」 を 読み込んで 使う
 「JSON」 を 読み込んで 使う
@@ -155,6 +156,24 @@ HTTP内の要求 を 数 で 会話応答する は 数 の 動作
 ただし j とは （問い の 本文 を JSON解析する） を 解析値にする
 ただし モデル とは j から 「model」 を 文字値取得する
 
+# --- /api/pull ---
+
+文字列 の リスト を 数 へ 行流出する は 数 の 動作
+空 を 接続 へ 行流出する とは 0 を 結果にする
+（先頭 は 行 で 残り は 他） を 接続 へ 行流出する とは 手順
+  （行 + 改行） を 接続 へ HTTP内の逐次送信する
+  他 を 接続 へ 行流出する
+
+取込行群 とは 「{"status":"pulling manifest"}」 と 「{"status":"pulling 6a07","digest":"sha256:6a07","total":100,"completed":40}」 と
+    「{"status":"pulling 6a07","digest":"sha256:6a07","total":100,"completed":100}」 と 「{"status":"success"}」
+
+HTTP内の要求 を 数 で 取込応答する は 数 の 動作
+問い を 接続 で 取込応答する とは 手順
+  接続 へ 「application/x-ndjson」 で HTTP内の逐次開始する
+  もし 名 = 「偽-小」 ならば 取込行群 を 接続 へ 行流出する そうでなければ （「{"error":"pull model manifest: file does not exist"}」 を 空 に 挿入する） を 接続 へ 行流出する
+  接続 へ HTTP内の逐次終了する
+ただし 名 とは （（問い の 本文 を JSON解析する） を 解析値にする） から 「model」 を 文字値取得する
+
 # --- 振り分け ---
 
 HTTP内の要求 を 数 で 案内する は 数 の 動作
@@ -165,6 +184,7 @@ HTTP内の要求 を 数 で 案内する は 数 の 動作
   そうでなければ もし 道 = 「/api/ps」 ならば （読込応答 を JSON本文応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/show」 ならば （問い の 本文 を 詳細応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ もし 道 = 「/api/embed」 ならば （問い の 本文 を 埋め込み応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
+  そうでなければ もし 道 = 「/api/pull」 ならば 問い を 接続 で 取込応答する
   そうでなければ もし 道 = 「/api/web_search」 ならば （問い を 検索応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
   そうでなければ （404 で 「404 page not found」 を HTTP内の状態応答する） を 接続 へ 問い の 方法 で HTTP内の応答送信する
 ただし 道 とは 問い の 道
